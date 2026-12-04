@@ -1,0 +1,65 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "vault-secrets",
+  "name": "Vault Secrets",
+  "version": "0.1.0",
+  "description": "Secret management: an encrypted vault, private 24-hour hand-offs to agents, and opt-in env injection into agent launches.",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "pluginApi": 1,
+  "main": "worker/main.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "vault",
+        "title": "Secrets",
+        "icon": "database",
+        "entry": "panel/index.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "vaultsecrets.status",
+        "title": "Secrets: Show vault status"
+      },
+      {
+        "id": "vaultsecrets.cleanup",
+        "title": "Secrets: Clean up expired hand-offs"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.launch.before"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "vault",
+        "text": "secrets",
+        "icon": "database",
+        "tooltip": "Vault Secrets vault",
+        "command": "vaultsecrets.status"
+      }
+    ],
+    "settings": [
+      {
+        "key": "injectByDefault",
+        "title": "Inject new secrets into agent launches",
+        "description": "New secrets start with 'Inject into agent launches' turned on.",
+        "type": "boolean",
+        "default": false
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "secrets:own" },
+    { "kind": "storage:own" },
+    { "kind": "settings:own" },
+    { "kind": "notifications:show" },
+    { "kind": "workspace:read" }
+  ]
+}
