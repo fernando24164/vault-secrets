@@ -5,8 +5,27 @@
   "id": "vault-secrets",
   "name": "Vault Secrets",
   "version": "0.1.0",
-  "description": "Secret management: an encrypted vault, private 24-hour hand-offs to agents, and opt-in env injection into agent launches.",
+  "description": "Give coding agents the secrets they need without pasting them into chat: an encrypted vault, opt-in environment injection at agent launch, and private 24-hour hand-off files.",
   "license": "MIT",
+  "repository": "https://github.com/fernando24164/vault-secrets",
+  "cover": {
+    "path": "docs/cover.png",
+    "alt": "Vault Secrets panel in Orca, showing a stored GITHUB_TOKEN secret marked for injection and a reference secret resolved from the shell environment"
+  },
+  "screenshots": [
+    {
+      "path": "docs/cover.png",
+      "alt": "Vault Secrets panel in Orca, showing a stored GITHUB_TOKEN secret marked for injection and a reference secret resolved from the shell environment",
+      "caption": "The Secrets panel: store a value, or reference your shell env",
+      "theme": "dark"
+    },
+    {
+      "path": "docs/screenshot-wide.png",
+      "alt": "The Vault Secrets panel beside the two ways an agent gets a secret: injection at launch, or a private hand-off file expiring in 24 hours",
+      "caption": "Two ways an agent gets a secret — neither puts it in chat",
+      "theme": "dark"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.248"
   },

@@ -1,71 +1,124 @@
 # Vault Secrets for Orca
 
-Secret management for [Orca IDE](https://orca.dev): keep credentials out of files, chats, and git — an encrypted vault, private 24-hour hand-offs to agents, and opt-in env injection into agent launches.
+**Give coding agents the secrets they need — without pasting them into chat.**
+
+Vault Secrets is an encrypted secret vault for [Orca](https://orca.dev). Store a
+credential once, then either inject it into an agent's environment at launch or
+hand it to the agent through a private file that expires in 24 hours. Values
+never enter files in your repo, transcripts, or launch commands.
+
+<p align="center">
+  <img src="docs/screenshot.png" width="360" alt="The Vault Secrets panel in Orca: a new-secret form, a stored GITHUB_TOKEN marked for injection, and an OPENAI_API_KEY reference resolved from the shell environment. Values are masked." />
+</p>
+
+<p align="center"><em>The Secrets panel in the right sidebar. Values stay masked unless you reveal them — the entries shown are examples.</em></p>
+
+> **⚠️ Full-access plugin.** Vault Secrets is a `trusted-worker` plugin: its
+> worker runs as you and can read your filesystem, like any full-access plugin.
+> Review the [code](worker/main.mjs) before installing, and only install it
+> from a source you trust.
 
 ## Features
 
-- **Protected storage** — vault in Orca's encrypted secrets store (`secrets:own`), protected by the OS keyring (`secrets.protection` reports `os-keyring` or `unavailable`)
-- **Stored value or secret reference** — each secret picks **Stored value** or **Secret reference** (`${env:NAME}`, resolved from the worker's environment) with a **Verify reference** button
-- **References resolve on demand** — resolved in the worker; values are cached in worker memory only (5 min), never written to disk
-- **Hand off** — writes the value to a private `0600` file (24 h TTL) and gives you a message to paste to the agent — the value never enters chat
-- **Shell commands read the secret from a private file** — `cat <path>` from the agent's terminal, file expires in 24 hours
-- **Inject into agent launches** — the `agent.launch.before` hook adds selected secrets to the agent process env — never in a file, a transcript, or a launch command
+- 🔐 **Encrypted vault** — stored values live in Orca's encrypted secrets store,
+  protected by your OS keyring. If no keyring is available, nothing is stored in
+  plaintext — the panel tells you and refuses.
+- 🌍 **Stored value or secret reference** — paste a value once, *or* point at
+  your shell environment with `${env:NAME}` (with a **Verify reference** button).
+  References are resolved on demand and cached in worker memory for 5 minutes,
+  never written to disk.
+- 💉 **Inject into agent launches** — opt-in secrets are added to the agent
+  process environment by the `agent.launch.before` hook. Never in a file, a
+  transcript, or a launch command.
+- 🤝 **Private hand-offs** — **Hand off** writes the value to a `0600` file
+  (24-hour TTL) and gives you a ready-made message for the agent. The agent
+  reads it with `cat <path>`; the value itself never enters the chat.
+- 🎯 **Scoped secrets** — every secret can apply to all workspaces or just the
+  current one.
+- 🧹 **Self-cleaning** — expired hand-off files are swept on worker start, on
+  each new hand-off, and on demand. Deleting a secret deletes its hand-offs too.
 
-## Requirements
+## Quick start
 
-- Orca **>= 1.4.248**
+**Requirements:** Orca **≥ 1.4.248**
+
+1. Install the plugin (see [Install](#install) below).
+2. Open the **Secrets** panel in the right sidebar (database icon) and add a
+   secret — an env-var-style key like `GITHUB_TOKEN`, as a **Stored value** or
+   a **Secret reference** (`${env:NAME}`).
+3. Choose a scope (all workspaces or the current one) and, if you want agents
+   to receive it automatically, turn on **Inject into agent launches**.
+
+From then on, per secret you can **Reveal**, **Copy**, **Hand off**, **Edit**,
+or **Delete** — plaintext is shown only on demand.
+
+## How an agent gets a secret
+
+| | Inject at launch | Hand off |
+|---|---|---|
+| **You do** | Tick *Inject into agent launches* | Click **Hand off**, paste the generated message to the agent |
+| **Agent receives** | The value in its process environment | A private `0600` file, read via `cat <path>` |
+| **Value appears in** | Nothing you can see — never a file, transcript, or command | Only the expiring file (24 h) |
+| **Best for** | Everyday tokens the agent always needs | One-off tasks, or secrets you don't inject by default |
+
+Injection is opt-in per secret, only fills keys not already in the launch
+environment, and runs within a 1.5 s budget — a slow reference is skipped
+rather than delaying the launch.
 
 ## Install
 
-### Development folder (local)
+In Orca: **Settings → Plugins → Install plugin → Git URL**, or from a terminal:
+
+```sh
+orca-ide plugin install fernando24164/vault-secrets
+```
+
+The first install needs approval (it is a full-access plugin). Orca shows the
+access it asks for before you approve.
+
+## Commands & settings
+
+Command palette:
+
+- **`Secrets: Show vault status`** — secret count, injections, active
+  hand-offs, and keyring status (also bound to the `secrets` status-bar item).
+- **`Secrets: Clean up expired hand-offs`** — remove expired hand-off files early.
+
+Settings (under the plugin in Orca Settings):
+
+- **Inject new secrets into agent launches** — default for the inject checkbox
+  on new secrets (off by default).
+
+## Security model
+
+- **Stored values** live in Orca's plugin secrets store (`secrets:own`),
+  encrypted at rest by the OS keyring (`secrets.protection` reports `os-keyring`
+  or `unavailable`). When protection is `unavailable` — no OS key store, or
+  Linux `basic_text` — `secrets.set` fails and the panel says so. Nothing is
+  silently stored in plaintext.
+- **References are not secrets.** The `${env:NAME}` locator sits in the plugin's
+  private JSON store; the real value is read from the worker's environment only
+  when needed, and cached in memory for 5 minutes.
+- **Hand-off files** are `0600` inside a `0700` directory under
+  `ORCA_USER_DATA_PATH/vault-secrets-handoffs` (falling back to the temp dir),
+  expire after 24 hours, and are swept automatically. You can delete one early
+  from the result card or the hand-offs list.
+- **Env injection** happens only in the `agent.launch.before` hook, only for
+  secrets marked *inject*, only for keys not already present. Injected values
+  are never logged, written, or echoed.
+- **Revealed values** stay in the panel's memory for that session only. This
+  plugin never persists anything unencrypted.
+
+<details>
+<summary><strong>Development</strong></summary>
+
+Load from a local folder (needs approval on first load — re-run the printed
+`--approve <fingerprint>` line, or approve under
+**Settings → Plugins → Development folders…**):
 
 ```sh
 orca-ide plugin dev load ~/Documents/vault-secrets
 ```
-
-The first load needs approval (it is a full-access plugin). The command prints the
-`--approve <fingerprint>` line to re-run, or approve it under
-**Settings → Plugins → Development folders…**.
-
-### Git URL (after you publish it)
-
-**Settings → Plugins → Install plugin → Git URL**, or:
-
-```sh
-orca-ide plugin install you/your-repo
-```
-
-## Use
-
-1. Open the **Secrets** panel in the right sidebar (database icon).
-2. **New secret**: give it an env-var-style key (`GITHUB_TOKEN`), pick a source:
-   - **Stored value** — pasted once, stored in Orca's encrypted store.
-   - **Secret reference** — `${env:NAME}` (verified with the button); the real value stays in your shell environment.
-3. Choose a scope (all workspaces or the current one) and whether to **inject** it into agent launches.
-4. Per secret:
-   - **Reveal / Copy** — plaintext only on demand, masked otherwise.
-   - **Hand off** — private file + a ready-made message for the agent (24 h expiry); delete the file from the result card or the hand-offs list whenever the agent no longer needs it.
-   - **Edit / Delete**.
-
-Commands in the palette:
-
-- `Secrets: Show vault status` — count, injections, hand-offs, keyring status (also bound to the status-bar item).
-- `Secrets: Clean up expired hand-offs` — removes expired files early.
-
-Settings (under the plugin in Orca Settings):
-
-- **Inject new secrets into agent launches** — default for the checkbox on new secrets.
-
-## Security model
-
-- **Stored values** live in Orca's plugin secrets store (`secrets:own`), encrypted at rest by the OS keyring. If `secrets.protection` reports `unavailable` (no OS key store, or Linux `basic_text`), `secrets.set` fails and the panel says so — nothing is silently stored in plaintext.
-- **References are not secrets**: the `${env:NAME}` locator sits in the plugin's private JSON store; the value is read only when needed.
-- **Hand-off files** are `0600` inside a `0700` directory under `ORCA_USER_DATA_PATH/vault-secrets-handoffs` (falling back to the temp dir), expire after 24 hours, and are swept on worker start, on each new hand-off, and by the cleanup command.
-- **Env injection** happens only in the `agent.launch.before` hook, only for secrets marked *inject*, only for keys not already in the launch env, and within a 1.5 s budget (slow references are skipped rather than delaying the launch). Injected values are never logged, written, or echoed.
-- **This is a `trusted-worker` (full-access) plugin**: its worker runs as you and can read your filesystem, like any full-access plugin. Review the code before installing, and only install it from a source you trust.
-- Values revealed in the panel stay in the panel's memory for that session only; nothing is persisted unencrypted by this plugin.
-
-## Development
 
 ```sh
 # strict manifest + host-call validation (same check the plugin directory runs)
@@ -82,18 +135,27 @@ orca-ide plugin dev request . vault.list --data '{}'
 
 # exercise the injection hook
 orca-ide plugin dev hook . agent.launch.before --data '{"agent":"claude","workspaceId":null,"workspaceKind":null,"command":"claude","env":{}}'
+
+# recapture the panel screenshot used above (demo entries are masked)
+orca-ide plugin shot local.vault-secrets --panel vault --width 400 --out docs/screenshot.png
 ```
 
 Layout:
 
 ```
 vault-secrets/
-├── orca-plugin.json   # manifest v2 (trusted-worker)
-├── worker/main.mjs    # vault, resolution, hand-offs, commands, hook
-├── panel/index.html   # vault UI (sandboxed frame, window.orca)
+├── orca-plugin.json      # manifest v2 (trusted-worker), cover + screenshots
+├── worker/main.mjs       # vault, resolution, hand-offs, commands, hook
+├── panel/index.html      # vault UI (sandboxed frame, window.orca)
+├── docs/
+│   ├── cover.png         # plugin-page cover (1600×1000)
+│   ├── screenshot-wide.png
+│   └── screenshot.png    # panel shot shown above
 ├── README.md
 └── LICENSE
 ```
+
+</details>
 
 ## License
 
