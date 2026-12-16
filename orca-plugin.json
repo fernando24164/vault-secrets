@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "vault-secrets",
   "name": "Vault Secrets",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Give coding agents the secrets they need without pasting them into chat: an encrypted vault, opt-in environment injection at agent launch, and private 24-hour hand-off files.",
   "license": "MIT",
   "repository": "https://github.com/fernando24164/vault-secrets",
