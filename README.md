@@ -1,17 +1,29 @@
 # Vault Secrets for Orca
 
-**Give coding agents the secrets they need — without pasting them into chat.**
+**Stop pasting API keys into Claude Code, Codex, and Grok.**
 
-Vault Secrets is an encrypted secret vault for [Orca](https://orca.dev). Store a
-credential once, then either inject it into an agent's environment at launch or
-hand it to the agent through a private file that expires in 24 hours. Values
-never enter files in your repo, transcripts, or launch commands.
+Every key you paste into an agent chat lives in that transcript forever — and
+ends up in your repo the moment an agent writes it to a `.env`. Vault Secrets
+is an encrypted secret vault for [Orca](https://orca.dev) that ends the paste:
+store a credential once, then either inject it into an agent's environment at
+launch or hand it over through a private file that expires in 24 hours. Values
+never enter chat, transcripts, launch commands, or files in your repo.
+
+**Install:** [Directory page](https://orca.dev/plugins/fernando24164/vault-secrets) ·
+[Install](#install) below (Orca ≥ 1.4.248)
 
 <p align="center">
   <img src="docs/screenshot.png" width="360" alt="The Vault Secrets panel in Orca: a new-secret form, a stored GITHUB_TOKEN marked for injection, and an OPENAI_API_KEY reference resolved from the shell environment. Values are masked." />
 </p>
 
 <p align="center"><em>The Secrets panel in the right sidebar. Values stay masked unless you reveal them — the entries shown are examples.</em></p>
+
+<p align="center">
+  <img src="docs/demo-inject.gif" width="420" alt="Demo: ticking 'Inject into agent launches' for GITHUB_TOKEN, then proof that git status stays clean and the value never hit disk" />
+  <img src="docs/demo-handoff.gif" width="420" alt="Demo: handing off GITHUB_TOKEN as a private 0600 file expiring in 24 hours, with the generated agent message" />
+</p>
+
+<p align="center"><em>Inject at launch, or hand off a private file — neither puts the secret in chat. More frames: <a href="docs/story/03-private-handoff.png">hand-off</a> · <a href="docs/story/04-secret-reference.png">references</a> · <a href="docs/story/05-scoped-secrets.png">scoping</a> · <a href="docs/story/06-audit-yourself.png">audit</a></em></p>
 
 > **⚠️ Full-access plugin.** Vault Secrets is a `trusted-worker` plugin: its
 > worker runs as you and can read your filesystem, like any full-access plugin.
@@ -67,7 +79,12 @@ rather than delaying the launch.
 
 ## Install
 
-In Orca: **Settings → Plugins → Install plugin → Git URL**, or from a terminal:
+From the [plugin directory](https://orca.dev/plugins/fernando24164/vault-secrets):
+once, add the community catalog in Orca (**Settings → Plugins → Add
+marketplace**, URL `https://github.com/stablyai/orca-community-plugins.git`,
+ref `main`), then search for **Vault Secrets** and choose Install.
+
+Or in Orca: **Settings → Plugins → Install plugin → Git URL**, or from a terminal:
 
 ```sh
 orca-ide plugin install fernando24164/vault-secrets
@@ -88,6 +105,24 @@ Settings (under the plugin in Orca Settings):
 
 - **Inject new secrets into agent launches** — default for the inject checkbox
   on new secrets (off by default).
+
+## Audit it in 2 minutes
+
+Vault Secrets is a full-access (`trusted-worker`) plugin, so don't take its
+word for anything — the whole attack surface is small enough to check by eye:
+
+- **Two files do everything:** [`worker/main.mjs`](worker/main.mjs) (459 lines)
+  and [`panel/index.html`](panel/index.html) (931 lines). The worker imports
+  only `node:fs/promises`, `node:path`, `node:os`, and `node:crypto`.
+- **No network code, no telemetry:** neither file calls `fetch`, `WebSocket`,
+  `XMLHttpRequest`, or any `http(s)://` URL — check it yourself:
+  `grep -rnE 'fetch\(|WebSocket|XMLHttpRequest|https?://' worker panel`
+  returns nothing. The panel talks only to the worker via `orca.plugin.request`.
+- **Capabilities are narrow:** `secrets:own`, `storage:own`, `settings:own`,
+  `notifications:show`, `workspace:read` (see `orca-plugin.json`) — no other
+  plugins' secrets, no network, no shell.
+- **Fails closed:** if the OS keyring is unavailable, `secrets.set` fails and
+  the panel says so. Nothing is silently stored in plaintext (see below).
 
 ## Security model
 
@@ -140,6 +175,21 @@ orca-ide plugin dev hook . agent.launch.before --data '{"agent":"claude","worksp
 orca-ide plugin shot local.vault-secrets --panel vault --width 400 --out docs/screenshot.png
 ```
 
+### Demo GIFs and screenshot story frames
+
+`docs/demo-inject.gif`, `docs/demo-handoff.gif`, and the six frames in
+`docs/story/` are generated from the real panel: `docs/story/gen_harness.py`
+renders `panel/index.html` headlessly against a stubbed `window.orca` with
+dummy data (no real vault is touched) and drives the panel's own buttons —
+**Hand off**, **Verify reference**, the inject checkbox — via its real JS
+handlers. `docs/story/build_assets.py` composites the captures and renders
+the proof terminals from real local command output (`git status --short`,
+`ls -l` on a `0600` demo file, `wc -l`, the no-network grep). Re-run both
+scripts from the repo root, then cut a new `vX.Y.Z` tag — the directory only
+lists tagged releases (up to 6 screenshots ≥1280×800; frame 6,
+`06-audit-yourself.png`, is a text/proof card for social posts, not listed
+in the manifest).
+
 Layout:
 
 ```
@@ -150,7 +200,10 @@ vault-secrets/
 ├── docs/
 │   ├── cover.png         # plugin-page cover (1600×1000)
 │   ├── screenshot-wide.png
-│   └── screenshot.png    # panel shot shown above
+│   ├── screenshot.png    # panel shot shown above
+│   ├── demo-inject.gif   # inject-at-launch demo loop
+│   ├── demo-handoff.gif  # private hand-off demo loop
+│   └── story/            # 6 directory/social frames + their generators
 ├── README.md
 └── LICENSE
 ```

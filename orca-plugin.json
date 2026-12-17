@@ -4,8 +4,8 @@
   "execution": "trusted-worker",
   "id": "vault-secrets",
   "name": "Vault Secrets",
-  "version": "0.2.0",
-  "description": "Give coding agents the secrets they need without pasting them into chat: an encrypted vault, opt-in environment injection at agent launch, and private 24-hour hand-off files.",
+  "version": "0.2.1",
+  "description": "Stop pasting API keys into coding agents. Encrypted vault with opt-in env injection at launch and private 24-hour hand-off files — values never enter chat, transcripts, or git.",
   "license": "MIT",
   "repository": "https://github.com/fernando24164/vault-secrets",
   "cover": {
@@ -14,15 +14,39 @@
   },
   "screenshots": [
     {
-      "path": "docs/cover.png",
-      "alt": "Vault Secrets panel in Orca, showing a stored GITHUB_TOKEN secret marked for injection and a reference secret resolved from the shell environment",
-      "caption": "The Secrets panel: store a value, or reference your shell env",
-      "theme": "dark"
-    },
-    {
       "path": "docs/screenshot-wide.png",
       "alt": "The Vault Secrets panel beside the two ways an agent gets a secret: injection at launch, or a private hand-off file expiring in 24 hours",
       "caption": "Two ways an agent gets a secret — neither puts it in chat",
+      "theme": "dark"
+    },
+    {
+      "path": "docs/story/01-encrypted-vault.png",
+      "alt": "Vault Secrets panel with a stored GITHUB_TOKEN marked for injection and an OPENAI_API_KEY reference, values masked",
+      "caption": "Encrypted vault: stored once, masked by default",
+      "theme": "dark"
+    },
+    {
+      "path": "docs/story/02-inject-at-launch.png",
+      "alt": "New-secret form with 'Inject into agent launches' ticked, and the saved GITHUB_TOKEN entry carrying the inject tag",
+      "caption": "Tick inject, launch the agent — the value never touches chat or disk",
+      "theme": "dark"
+    },
+    {
+      "path": "docs/story/03-private-handoff.png",
+      "alt": "Vault Secrets panel showing a Hand-off ready result card with the generated agent message and an active hand-off expiring in 24 hours",
+      "caption": "One-off secret? Hand off a private 0600 file that expires in 24h",
+      "theme": "dark"
+    },
+    {
+      "path": "docs/story/04-secret-reference.png",
+      "alt": "New-secret form in Secret reference mode with ${env:OPENAI_API_KEY} entered and Verify reference reporting that it resolves",
+      "caption": "References keep the real value in your shell env",
+      "theme": "dark"
+    },
+    {
+      "path": "docs/story/05-scoped-secrets.png",
+      "alt": "Vault Secrets list with a global inject secret, a reference secret, and WP_DEPLOY_TOKEN tagged with its workspace scope",
+      "caption": "Scoped secrets: the right token in the right workspace",
       "theme": "dark"
     }
   ],
